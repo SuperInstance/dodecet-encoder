@@ -54,7 +54,11 @@ impl CBridgeEisensteinConstraint {
         let best_err_f64 = c_result.error as f64;
         let chamber = c_result.chamber;
 
-        let parity = if EVEN_CHAMBERS.contains(&(chamber as usize)) { 1 } else { -1 };
+        let parity = if EVEN_CHAMBERS.contains(&(chamber as usize)) {
+            1
+        } else {
+            -1
+        };
 
         // Quantize error to 16 levels
         let err_norm = (best_err_f64 / COVERING_RADIUS).min(1.0);
@@ -74,7 +78,8 @@ impl CBridgeEisensteinConstraint {
         let is_safe = best_err_f64 < SAFE_THRESHOLD;
         let safe_bit: u8 = if is_safe { 0 } else { 1 };
         let chamber_byte = (safe_bit << 3) | (chamber & 0x7);
-        let dodecet = ((err_level as u16) << 8) | ((angle_level as u16) << 4) | (chamber_byte as u16);
+        let dodecet =
+            ((err_level as u16) << 8) | ((angle_level as u16) << 4) | (chamber_byte as u16);
 
         SnapResult {
             dodecet,
@@ -99,7 +104,10 @@ impl CBridgeEisensteinConstraint {
     /// Batch snap via C bridge — processes interleaved (x, y) pairs.
     /// Uses C result's snap_a/snap_b directly — no re-derivation.
     pub fn batch_snap(&self, points: &[(f64, f64)]) -> Vec<SnapResult> {
-        let flat: Vec<f32> = points.iter().flat_map(|&(x, y)| [x as f32, y as f32]).collect();
+        let flat: Vec<f32> = points
+            .iter()
+            .flat_map(|&(x, y)| [x as f32, y as f32])
+            .collect();
         let raw = fleet_math_c::batch_snap(&flat);
         raw.into_iter()
             .enumerate()
@@ -109,7 +117,11 @@ impl CBridgeEisensteinConstraint {
                 let best_b = r.snap_b;
                 let best_err_f64 = r.error as f64;
                 let chamber = r.chamber;
-                let parity = if EVEN_CHAMBERS.contains(&(chamber as usize)) { 1 } else { -1 };
+                let parity = if EVEN_CHAMBERS.contains(&(chamber as usize)) {
+                    1
+                } else {
+                    -1
+                };
                 let err_norm = (best_err_f64 / COVERING_RADIUS).min(1.0);
                 let err_level = (err_norm * 15.0).round() as u8;
                 let ddx = x - (best_a as f64 + best_b as f64 * OMEGA_RE);
@@ -124,11 +136,19 @@ impl CBridgeEisensteinConstraint {
                 let is_safe = best_err_f64 < SAFE_THRESHOLD;
                 let safe_bit: u8 = if is_safe { 0 } else { 1 };
                 let chamber_byte = (safe_bit << 3) | (chamber & 0x7);
-                let dodecet = ((err_level as u16) << 8) | ((angle_level as u16) << 4) | (chamber_byte as u16);
+                let dodecet =
+                    ((err_level as u16) << 8) | ((angle_level as u16) << 4) | (chamber_byte as u16);
                 SnapResult {
-                    dodecet, snap_a: best_a, snap_b: best_b,
-                    error: best_err_f64, error_normalized: err_norm,
-                    error_level: err_level, angle_level, chamber, parity, is_safe,
+                    dodecet,
+                    snap_a: best_a,
+                    snap_b: best_b,
+                    error: best_err_f64,
+                    error_normalized: err_norm,
+                    error_level: err_level,
+                    angle_level,
+                    chamber,
+                    parity,
+                    is_safe,
                 }
             })
             .collect()
@@ -156,12 +176,26 @@ mod tests {
         let c_bridge = CBridgeEisensteinConstraint::new();
 
         let test_points: [(f64, f64); 20] = [
-            (1.0, 0.0), (0.0, 1.0), (1.5, 2.3), (-3.7, 4.1),
-            (0.1, 0.1), (0.5, 0.3), (2.0, 2.0), (-1.0, -1.0),
-            (100.0, 100.0), (-50.3, 27.8), (0.001, 0.002),
-            (3.14159, 2.71828), (1e-6, 1e-6), (-0.5, 0.866025),
-            (7.0, 0.0), (0.0, -7.0), (0.333, 0.667),
-            (-2.5, -2.5), (10.0, 0.01), (0.01, 10.0),
+            (1.0, 0.0),
+            (0.0, 1.0),
+            (1.5, 2.3),
+            (-3.7, 4.1),
+            (0.1, 0.1),
+            (0.5, 0.3),
+            (2.0, 2.0),
+            (-1.0, -1.0),
+            (100.0, 100.0),
+            (-50.3, 27.8),
+            (0.001, 0.002),
+            (3.14159, 2.71828),
+            (1e-6, 1e-6),
+            (-0.5, 0.866025),
+            (7.0, 0.0),
+            (0.0, -7.0),
+            (0.333, 0.667),
+            (-2.5, -2.5),
+            (10.0, 0.01),
+            (0.01, 10.0),
         ];
 
         for &(x, y) in &test_points {
@@ -185,7 +219,11 @@ mod tests {
             assert!(
                 err_diff < 1e-4,
                 "Error mismatch at ({}, {}): rust={:.8} c={:.8} diff={:.8}",
-                x, y, r_rust.error, r_c.error, err_diff
+                x,
+                y,
+                r_rust.error,
+                r_c.error,
+                err_diff
             );
         }
     }
@@ -195,12 +233,20 @@ mod tests {
         let cb = CBridgeEisensteinConstraint::new();
         let mut seed: u64 = 42;
         for _ in 0..100 {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             let x = ((seed >> 33) as f64 / (1u64 << 31) as f64) * 10.0 - 5.0;
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             let y = ((seed >> 33) as f64 / (1u64 << 31) as f64) * 10.0 - 5.0;
             let result = cb.snap(x, y);
-            assert!(result.chamber <= 5, "Chamber must be 0-5, got {}", result.chamber);
+            assert!(
+                result.chamber <= 5,
+                "Chamber must be 0-5, got {}",
+                result.chamber
+            );
         }
     }
 
@@ -209,15 +255,22 @@ mod tests {
         let cb = CBridgeEisensteinConstraint::new();
         let mut seed: u64 = 99;
         for _ in 0..1000 {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             let x = ((seed >> 33) as f64 / (1u64 << 31) as f64) * 20.0 - 10.0;
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             let y = ((seed >> 33) as f64 / (1u64 << 31) as f64) * 20.0 - 10.0;
             let result = cb.snap(x, y);
             assert!(
                 result.error <= COVERING_RADIUS + 1e-3,
                 "Error {:.6} exceeds ρ {:.6} at ({:.2}, {:.2})",
-                result.error, COVERING_RADIUS, x, y
+                result.error,
+                COVERING_RADIUS,
+                x,
+                y
             );
         }
     }
