@@ -14,3 +14,6 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --all-features -- -D warnings
       - run: cargo test --all-features
+      - run: cargo test --no-default-features --lib
+      - run: rustup target add thumbv6m-none-eabi
+      - run: cargo build --release --no-default-features --target thumbv6m-none-eabi

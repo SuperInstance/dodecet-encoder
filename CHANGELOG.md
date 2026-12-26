@@ -5,6 +5,22 @@ All notable changes to the dodecet-encoder project will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0]
+
+### Added
+- `turn`, `phases`, `comb`, `pack` and `sine`: the crate now has a purpose. 12-bit angles, three-phase
+  currents and voltages, a three-phase state in one word, and packing, in whole numbers.
+- `default-features = false` gives only these and `Dodecet`, without `std`.
+- The example `motor`.
+
+### Changed
+- The older modules need the default feature `std`.
+- The unused dependencies `hex` and `paste` are gone.
+- New README. About fifty old reports and guides left the repository; the history has them (`b78abf3`).
+
+### Removed
+- `src/string_optimized.rs`, which was never compiled.
+
 ## [1.2.0]
 
 ### Fixed
@@ -22,16 +38,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Licence is MIT.
-
-## [Unreleased]
-
-### Planned
-- Additional SIMD optimizations
-- WebAssembly bindings
-- Python bindings
-- CUDA integration for GPU acceleration
-- Additional geometric primitives (quaternions, matrices)
-- Machine learning utilities
 
 ## [1.0.0] - 2026-03-18
 

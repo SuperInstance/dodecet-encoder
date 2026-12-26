@@ -37,7 +37,8 @@ jobs:
         uses: actions-rs/cargo@v1
         with:
           command: tarpaulin
-          args: --out Xml --output-dir coverage
+          # The speed tests run in ci.yml. Under instrumentation they measure the instrumentation.
+          args: --out Xml --output-dir coverage -- --skip _speed --skip performance_characteristics
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v3

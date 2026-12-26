@@ -523,6 +523,7 @@ fn main() {
     println!("1. Generating JavaScript bindings...");
     let js_bindings = generate_javascript_bindings();
 
+    std::fs::create_dir_all("examples/webgl").unwrap();
     let mut js_file = File::create("examples/webgl/dodecet-bindings.js").unwrap();
     js_file.write_all(js_bindings.as_bytes()).unwrap();
     println!("   Created: examples/webgl/dodecet-bindings.js");

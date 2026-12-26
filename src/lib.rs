@@ -1,56 +1,26 @@
-//! # Dodecet Encoder
+//! Twelve bits: what an angle sensor sends, what a converter reads, and what a
+//! motor needs, in whole numbers.
 //!
-//! A revolutionary 12-bit dodecet encoding system optimized for geometric and calculus operations.
+//! - [`turn`]: angles of 4096 steps, the short way round, whole turns counted
+//! - [`phases`]: three motor currents or Hall sensors, seen from the rotor, and
+//!   the switching times back
+//! - [`comb`]: a whole three-phase state in one word
+//! - [`pack`]: two dodecets in three bytes
 //!
-//! ## What is a Dodecet?
+//! These need neither `std` nor floating point. The other modules are older, and
+//! need the default feature `std`.
 //!
-//! A **dodecet** is a 12-bit unit composed of 3 nibbles (4-bit sets):
-//!
-//! ```text
-//! ┌─────────────────────────────────────────┐
-//! │           DODECET (12 bits)             │
-//! ├─────────────────────────────────────────┤
-//! │  Nibble 2  │  Nibble 1  │  Nibble 0    │
-//! │  (4 bits)  │  (4 bits)  │  (4 bits)    │
-//! │  [11:8]    │  [7:4]     │  [3:0]       │
-//! ├─────────────────────────────────────────┤
-//! │  Example:   0xA        0xB        0xC  │
-//! │  Hex: 0xABC = 1010 1011 1100 (binary)  │
-//! └─────────────────────────────────────────┘
 //! ```
+//! use dodecet_encoder::phases::Phases;
+//! use dodecet_encoder::turn::Turn;
 //!
-//! ## Why 12 Bits?
-//!
-//! - **Hex-Friendly**: Each dodecet = 3 hex digits (e.g., 0xABC)
-//! - **Geometric**: 12 bits can encode 4096 values (vs 256 for 8-bit)
-//! - **Calculus-Optimized**: Natural alignment for derivatives and integrals
-//! - **Shape Encoding**: Perfect for vertices, edges, faces (3D geometry)
-//!
-//! ## Quick Start
-//!
-//! ```rust
-//! use dodecet_encoder::{Dodecet, DodecetArray};
-//!
-//! // Create a dodecet from hex
-//! let d = Dodecet::from_hex(0xABC);
-//!
-//! // Access nibbles
-//! assert_eq!(d.nibble(0).unwrap(), 0xC);
-//! assert_eq!(d.nibble(1).unwrap(), 0xB);
-//! assert_eq!(d.nibble(2).unwrap(), 0xA);
-//!
-//! // Geometric encoding: 3D point (x, y, z)
-//! let point: DodecetArray<3> = DodecetArray::from_slice(&[0x123, 0x456, 0x789]);
+//! let shaft = Turn::new(1234);
+//! let currents = Phases::new(2330, 1510, 2304); // zero at 2048
+//! let seen = currents.seen_from(shaft.electrical(7, Turn::new(0)));
+//! let (_along, _torque) = seen.counts();
 //! ```
-//!
-//! ## Architecture
-//!
-//! This crate provides:
-//! - **Core Types**: `Dodecet`, `DodecetArray`, `DodecetString`
-//! - **Geometric Operations**: Vector math, transformations, rotations
-//! - **Hex Encoding**: Bidirectional hex conversion
-//! - **Performance**: SIMD-optimized operations where possible
 
+#![cfg_attr(not(feature = "std"), no_std)]
 // `max().min()` turns NaN into the lower bound; `clamp` would keep NaN.
 #![allow(clippy::manual_clamp)]
 // The JavaScript names are part of the wasm interface.
@@ -59,17 +29,32 @@
     allow(clippy::should_implement_trait, non_snake_case)
 )]
 
+#[cfg(feature = "std")]
 pub mod array;
+#[cfg(feature = "std")]
 pub mod calculus;
+pub mod comb;
 pub mod dodecet;
+#[cfg(feature = "std")]
 pub mod eisenstein;
+#[cfg(feature = "std")]
 pub mod geometric;
+#[cfg(feature = "std")]
 pub mod hex;
+#[cfg(feature = "std")]
 pub mod lighthouse;
+pub mod pack;
+pub mod phases;
+#[cfg(feature = "std")]
 pub mod seed_discovery;
+#[cfg(feature = "std")]
 pub mod simd;
+pub mod sine;
+#[cfg(feature = "std")]
 pub mod string;
+#[cfg(feature = "std")]
 pub mod temporal;
+pub mod turn;
 
 // C bridge backend (optional)
 #[cfg(feature = "c-bridge")]
@@ -80,9 +65,12 @@ pub mod c_bridge;
 pub mod wasm;
 
 // Re-export core types
+#[cfg(feature = "std")]
 pub use array::DodecetArray;
 pub use dodecet::Dodecet;
+#[cfg(feature = "std")]
 pub use geometric::{Point3D, Transform3D, Vector3D};
+#[cfg(feature = "std")]
 pub use string::DodecetString;
 
 // Re-export WASM types when feature is enabled
@@ -116,8 +104,8 @@ pub enum DodecetError {
     InvalidLength,
 }
 
-impl std::fmt::Display for DodecetError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for DodecetError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             DodecetError::Overflow => write!(f, "Value exceeds 12-bit capacity (max: 4095)"),
             DodecetError::InvalidHex => write!(f, "Invalid hex string"),
@@ -128,12 +116,20 @@ impl std::fmt::Display for DodecetError {
     }
 }
 
-impl std::error::Error for DodecetError {}
+impl core::error::Error for DodecetError {}
 
 /// Result type for dodecet operations
-pub type Result<T> = std::result::Result<T, DodecetError>;
+pub type Result<T> = core::result::Result<T, DodecetError>;
 
-#[cfg(test)]
+/// The examples of the README, compiled and run.
+#[cfg(all(doctest, feature = "std"))]
+#[doc = include_str!("../README.md")]
+pub struct Readme;
+
+#[cfg(all(test, not(feature = "std")))]
+extern crate std;
+
+#[cfg(all(test, feature = "std"))]
 mod tests {
     use super::*;
 

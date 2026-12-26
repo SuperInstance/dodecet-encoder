@@ -297,6 +297,7 @@ impl Dodecet {
     /// let d = Dodecet::from_hex(0xABC);
     /// assert_eq!(d.to_hex_string(), "ABC");
     /// ```
+    #[cfg(feature = "std")]
     pub fn to_hex_string(self) -> String {
         format!("{:03X}", self.value)
     }
@@ -336,6 +337,7 @@ impl Dodecet {
     /// let d = Dodecet::from_hex(0xABC);
     /// assert_eq!(d.to_binary_string(), "101010111100");
     /// ```
+    #[cfg(feature = "std")]
     pub fn to_binary_string(self) -> String {
         format!("{:012b}", self.value)
     }
@@ -386,7 +388,7 @@ impl From<u8> for Dodecet {
 impl TryFrom<u16> for Dodecet {
     type Error = DodecetError;
 
-    fn try_from(value: u16) -> std::result::Result<Self, Self::Error> {
+    fn try_from(value: u16) -> core::result::Result<Self, Self::Error> {
         Dodecet::new(value)
     }
 }
@@ -397,25 +399,25 @@ impl From<Dodecet> for u16 {
     }
 }
 
-impl std::fmt::Display for Dodecet {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for Dodecet {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "0x{:03X}", self.value)
     }
 }
 
-impl std::fmt::Binary for Dodecet {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Binary for Dodecet {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "{:012b}", self.value)
     }
 }
 
-impl std::fmt::Octal for Dodecet {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Octal for Dodecet {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "{:04o}", self.value)
     }
 }
 
-impl std::ops::Add for Dodecet {
+impl core::ops::Add for Dodecet {
     type Output = Self;
 
     fn add(self, other: Self) -> Self::Output {
@@ -423,7 +425,7 @@ impl std::ops::Add for Dodecet {
     }
 }
 
-impl std::ops::Sub for Dodecet {
+impl core::ops::Sub for Dodecet {
     type Output = Self;
 
     fn sub(self, other: Self) -> Self::Output {
@@ -431,7 +433,7 @@ impl std::ops::Sub for Dodecet {
     }
 }
 
-impl std::ops::Mul for Dodecet {
+impl core::ops::Mul for Dodecet {
     type Output = Self;
 
     fn mul(self, other: Self) -> Self::Output {
@@ -439,7 +441,7 @@ impl std::ops::Mul for Dodecet {
     }
 }
 
-impl std::ops::BitAnd for Dodecet {
+impl core::ops::BitAnd for Dodecet {
     type Output = Self;
 
     fn bitand(self, other: Self) -> Self::Output {
@@ -447,7 +449,7 @@ impl std::ops::BitAnd for Dodecet {
     }
 }
 
-impl std::ops::BitOr for Dodecet {
+impl core::ops::BitOr for Dodecet {
     type Output = Self;
 
     fn bitor(self, other: Self) -> Self::Output {
@@ -455,7 +457,7 @@ impl std::ops::BitOr for Dodecet {
     }
 }
 
-impl std::ops::BitXor for Dodecet {
+impl core::ops::BitXor for Dodecet {
     type Output = Self;
 
     fn bitxor(self, other: Self) -> Self::Output {
@@ -463,7 +465,7 @@ impl std::ops::BitXor for Dodecet {
     }
 }
 
-impl std::ops::Not for Dodecet {
+impl core::ops::Not for Dodecet {
     type Output = Self;
 
     fn not(self) -> Self::Output {
@@ -471,7 +473,7 @@ impl std::ops::Not for Dodecet {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 mod tests {
     use super::*;
 
