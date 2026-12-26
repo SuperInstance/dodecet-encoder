@@ -201,6 +201,12 @@ pub struct CompactGraph {
     edges: Vec<(u16, u16)>,
 }
 
+impl Default for CompactGraph {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl CompactGraph {
     pub fn new() -> Self {
         CompactGraph {

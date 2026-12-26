@@ -258,12 +258,12 @@ fn test_transform3d_combinations() {
 fn test_calculus_derivative_edge_cases() {
     // Test derivative of constant function
     let f = |_x: f64| 5.0;
-    let deriv = calculus::derivative(&f, 1.0, 0.01);
+    let deriv = calculus::derivative(f, 1.0, 0.01);
     assert!((deriv - 0.0).abs() < 0.01);
 
     // Test derivative of linear function
     let g = |x: f64| 3.0 * x + 2.0;
-    let deriv_g = calculus::derivative(&g, 5.0, 0.01);
+    let deriv_g = calculus::derivative(g, 5.0, 0.01);
     assert!((deriv_g - 3.0).abs() < 0.01);
 }
 
@@ -271,12 +271,12 @@ fn test_calculus_derivative_edge_cases() {
 fn test_calculus_integral_edge_cases() {
     // Test integral of zero function
     let f = |_x: f64| 0.0;
-    let integral = calculus::integral(&f, 0.0, 10.0, 1000);
+    let integral = calculus::integral(f, 0.0, 10.0, 1000);
     assert!((integral - 0.0).abs() < 0.01);
 
     // Test integral with negative bounds
     let g = |x: f64| x;
-    let integral_g = calculus::integral(&g, -1.0, 1.0, 1000);
+    let integral_g = calculus::integral(g, -1.0, 1.0, 1000);
     assert!((integral_g - 0.0).abs() < 0.1);
 }
 
@@ -302,11 +302,11 @@ fn test_function_encoding_edge_cases() {
 
     // Test encoding with single point
     let f = |x: f64| x.sin();
-    let table = calculus::encode_function(&f, 0.0, PI, 1);
+    let table = calculus::encode_function(f, 0.0, PI, 1);
     assert_eq!(table.len(), 1);
 
     // Test encoding with many points - note: encode_function may limit to 4096 points
-    let table2 = calculus::encode_function(&f, 0.0, 2.0 * PI, 4096);
+    let table2 = calculus::encode_function(f, 0.0, 2.0 * PI, 4096);
     assert_eq!(table2.len(), 4096);
 
     // Test decoding at boundaries

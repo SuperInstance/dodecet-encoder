@@ -215,6 +215,7 @@ impl Vector3D {
     }
 
     /// Cross product with another vector
+    /// The components wrap to 12 bits signed (-2048..=2047).
     pub fn cross(&self, other: &Vector3D) -> Vector3D {
         let x = self.y() as i32 * other.z() as i32 - self.z() as i32 * other.y() as i32;
         let y = self.z() as i32 * other.x() as i32 - self.x() as i32 * other.z() as i32;
@@ -264,214 +265,109 @@ impl Vector3D {
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Transform3D {
-    matrix: DodecetArray<12>, // 3x4 matrix (3 rows, 4 columns)
+    /// 3x4 matrix (3 rows, 4 columns), fixed point with 16 fraction bits.
+    matrix: [i32; 12],
+}
+
+/// 1.0 in the fixed point of [`Transform3D`].
+const ONE: i64 = 1 << 16;
+
+/// Rounds to fixed point. Saturates; NaN becomes 0.
+fn fixed(v: f64) -> i32 {
+    (v * ONE as f64).round() as i32
+}
+
+/// Drops 16 fraction bits, rounding.
+fn unfix(v: i64) -> i64 {
+    v.saturating_add(ONE / 2) >> 16
+}
+
+fn saturate(v: i64) -> i32 {
+    v.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
 }
 
 impl Transform3D {
-    /// Create identity transformation
     pub fn identity() -> Self {
-        // Identity in 12-bit encoding
-        // [1, 0, 0, 0]
-        // [0, 1, 0, 0]
-        // [0, 0, 1, 0]
-        Transform3D {
-            matrix: DodecetArray::from_slice(&[
-                0x001, 0x000, 0x000, 0x000, // Row 1
-                0x000, 0x001, 0x000, 0x000, // Row 2
-                0x000, 0x000, 0x001, 0x000, // Row 3
-            ]),
-        }
+        Self::scale(1.0, 1.0, 1.0)
     }
 
-    /// Create translation transformation
+    /// Create a translation transform.
     pub fn translation(dx: i16, dy: i16, dz: i16) -> Self {
-        let to_dodecet = |v: i16| -> u16 {
-            if v < 0 {
-                ((v + 4096) as u16) & 0xFFF
-            } else {
-                (v as u16) & 0xFFF
-            }
-        };
-
-        Transform3D {
-            matrix: DodecetArray::from_slice(&[
-                0x001,
-                0x000,
-                0x000,
-                to_dodecet(dx), // Row 1
-                0x000,
-                0x001,
-                0x000,
-                to_dodecet(dy), // Row 2
-                0x000,
-                0x000,
-                0x001,
-                to_dodecet(dz), // Row 3
-            ]),
+        let mut t = Self::identity();
+        for (row, d) in [dx, dy, dz].into_iter().enumerate() {
+            t.matrix[row * 4 + 3] = saturate(i64::from(d) * ONE);
         }
+        t
     }
 
-    /// Create scale transformation
+    /// Create a scaling transform. A NaN factor is treated as 0.
     pub fn scale(sx: f64, sy: f64, sz: f64) -> Self {
-        // Normalize scale to 12-bit range
-        let to_dodecet = |s: f64| -> u16 {
-            let clamped = s.clamp(0.0, 2.0);
-            ((clamped * 2047.5) as u16).min(0xFFF)
-        };
-
-        Transform3D {
-            matrix: DodecetArray::from_slice(&[
-                to_dodecet(sx),
-                0x000,
-                0x000,
-                0x000, // Row 1
-                0x000,
-                to_dodecet(sy),
-                0x000,
-                0x000, // Row 2
-                0x000,
-                0x000,
-                to_dodecet(sz),
-                0x000, // Row 3
-            ]),
-        }
+        let mut matrix = [0; 12];
+        matrix[0] = fixed(sx);
+        matrix[5] = fixed(sy);
+        matrix[10] = fixed(sz);
+        Transform3D { matrix }
     }
 
-    /// Create rotation around X axis
+    /// Rotation in the plane of axes `u` and `v`, turning `u` towards `v`.
+    fn rotation(u: usize, v: usize, angle_degrees: f64) -> Self {
+        let angle = angle_degrees * PI / 180.0;
+        let (sin, cos) = angle.sin_cos();
+        let mut t = Self::identity();
+        t.matrix[u * 4 + u] = fixed(cos);
+        t.matrix[u * 4 + v] = fixed(-sin);
+        t.matrix[v * 4 + u] = fixed(sin);
+        t.matrix[v * 4 + v] = fixed(cos);
+        t
+    }
+
+    /// Create a rotation around the X axis.
     pub fn rotation_x(angle_degrees: f64) -> Self {
-        let angle = angle_degrees * PI / 180.0;
-        let cos_a = (angle.cos() + 1.0) / 2.0; // Map to 12-bit
-        let sin_a = (angle.sin() + 1.0) / 2.0;
-
-        let to_dodecet = |v: f64| -> u16 { (v * 4095.0) as u16 & 0xFFF };
-
-        Transform3D {
-            matrix: DodecetArray::from_slice(&[
-                to_dodecet(1.0),
-                0x000,
-                0x000,
-                0x000, // Row 1
-                0x000,
-                to_dodecet(cos_a),
-                to_dodecet(-sin_a),
-                0x000, // Row 2
-                0x000,
-                to_dodecet(sin_a),
-                to_dodecet(cos_a),
-                0x000, // Row 3
-            ]),
-        }
+        Self::rotation(1, 2, angle_degrees)
     }
 
-    /// Create rotation around Y axis
+    /// Create a rotation around the Y axis.
     pub fn rotation_y(angle_degrees: f64) -> Self {
-        let angle = angle_degrees * PI / 180.0;
-        let cos_a = (angle.cos() + 1.0) / 2.0;
-        let sin_a = (angle.sin() + 1.0) / 2.0;
-
-        let to_dodecet = |v: f64| -> u16 { (v * 4095.0) as u16 & 0xFFF };
-
-        Transform3D {
-            matrix: DodecetArray::from_slice(&[
-                to_dodecet(cos_a),
-                0x000,
-                to_dodecet(sin_a),
-                0x000, // Row 1
-                0x000,
-                to_dodecet(1.0),
-                0x000,
-                0x000, // Row 2
-                to_dodecet(-sin_a),
-                0x000,
-                to_dodecet(cos_a),
-                0x000, // Row 3
-            ]),
-        }
+        Self::rotation(2, 0, angle_degrees)
     }
 
-    /// Create rotation around Z axis
+    /// Create a rotation around the Z axis.
     pub fn rotation_z(angle_degrees: f64) -> Self {
-        let angle = angle_degrees * PI / 180.0;
-        let cos_a = (angle.cos() + 1.0) / 2.0;
-        let sin_a = (angle.sin() + 1.0) / 2.0;
-
-        let to_dodecet = |v: f64| -> u16 { (v * 4095.0) as u16 & 0xFFF };
-
-        Transform3D {
-            matrix: DodecetArray::from_slice(&[
-                to_dodecet(cos_a),
-                to_dodecet(-sin_a),
-                0x000,
-                0x000, // Row 1
-                to_dodecet(sin_a),
-                to_dodecet(cos_a),
-                0x000,
-                0x000, // Row 2
-                0x000,
-                0x000,
-                to_dodecet(1.0),
-                0x000, // Row 3
-            ]),
-        }
+        Self::rotation(0, 1, angle_degrees)
     }
 
-    /// Apply transformation to a point
+    /// Apply to a point, reading its coordinates as signed. The result is
+    /// rounded and wraps to 12 bits.
     pub fn apply(&self, point: &Point3D) -> Point3D {
-        // Simplified matrix multiplication for 3D point
         let (x, y, z) = point.signed();
-
-        let to_dodecet = |v: i32| -> u16 {
-            let v = v.rem_euclid(4096);
-            v as u16
-        };
-
-        // Matrix-vector multiplication
-        let nx = (x as i32 * self.matrix[0].value() as i32
-            + y as i32 * self.matrix[1].value() as i32
-            + z as i32 * self.matrix[2].value() as i32
-            + self.matrix[3].value() as i32)
-            >> 12;
-
-        let ny = (x as i32 * self.matrix[4].value() as i32
-            + y as i32 * self.matrix[5].value() as i32
-            + z as i32 * self.matrix[6].value() as i32
-            + self.matrix[7].value() as i32)
-            >> 12;
-
-        let nz = (x as i32 * self.matrix[8].value() as i32
-            + y as i32 * self.matrix[9].value() as i32
-            + z as i32 * self.matrix[10].value() as i32
-            + self.matrix[11].value() as i32)
-            >> 12;
-
-        Point3D::new(to_dodecet(nx), to_dodecet(ny), to_dodecet(nz))
+        let p = [i64::from(x), i64::from(y), i64::from(z)];
+        let [a, b, c] = [0, 1, 2].map(|row| {
+            let m = &self.matrix[row * 4..row * 4 + 4];
+            let sum: i64 = (0..3).map(|k| i64::from(m[k]) * p[k]).sum();
+            unfix(sum + i64::from(m[3])).rem_euclid(4096) as u16
+        });
+        Point3D::new(a, b, c)
     }
 
-    /// Compose two transformations
+    /// The transform that applies `other` first and then `self`.
     pub fn compose(&self, other: &Transform3D) -> Transform3D {
-        // Simplified matrix multiplication
-        let mut result = [0u16; 12];
-
+        let mut matrix = [0; 12];
         for i in 0..3 {
             for j in 0..4 {
-                let idx = i * 4 + j;
-                let mut sum = 0i32;
-
-                for k in 0..3 {
-                    sum += self.matrix[i * 4 + k].value() as i32
-                        * other.matrix[k * 4 + j].value() as i32;
-                }
-
-                // Add translation component
-                sum += other.matrix[i * 4 + 3].value() as i32;
-
-                result[idx] = ((sum >> 12) as u16) & 0xFFF;
+                let sum = (0..3).fold(0i64, |sum, k| {
+                    let term =
+                        i64::from(self.matrix[i * 4 + k]) * i64::from(other.matrix[k * 4 + j]);
+                    sum.saturating_add(term)
+                });
+                let shift = if j == 3 {
+                    i64::from(self.matrix[i * 4 + 3])
+                } else {
+                    0
+                };
+                matrix[i * 4 + j] = saturate(unfix(sum).saturating_add(shift));
             }
         }
-
-        Transform3D {
-            matrix: DodecetArray::from_slice(&result),
-        }
+        Transform3D { matrix }
     }
 }
 
@@ -495,20 +391,18 @@ pub mod shapes {
 
         /// Calculate area using cross product
         pub fn area(&self) -> f64 {
-            let v1 = Vector3D::new(
-                self.vertices[1].x() as i16 - self.vertices[0].x() as i16,
-                self.vertices[1].y() as i16 - self.vertices[0].y() as i16,
-                self.vertices[1].z() as i16 - self.vertices[0].z() as i16,
-            );
-
-            let v2 = Vector3D::new(
-                self.vertices[2].x() as i16 - self.vertices[0].x() as i16,
-                self.vertices[2].y() as i16 - self.vertices[0].y() as i16,
-                self.vertices[2].z() as i16 - self.vertices[0].z() as i16,
-            );
-
-            let cross = v1.cross(&v2);
-            cross.magnitude() / 2.0
+            let [a, b, c] = self
+                .vertices
+                .each_ref()
+                .map(|p| [f64::from(p.x()), f64::from(p.y()), f64::from(p.z())]);
+            let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+            let cross = [
+                u[1] * v[2] - u[2] * v[1],
+                u[2] * v[0] - u[0] * v[2],
+                u[0] * v[1] - u[1] * v[0],
+            ];
+            cross.iter().map(|c| c * c).sum::<f64>().sqrt() / 2.0
         }
 
         /// Get vertices
@@ -532,9 +426,9 @@ pub mod shapes {
 
         /// Calculate volume
         pub fn volume(&self) -> f64 {
-            let dx = (self.max.x() as f64) - (self.min.x() as f64);
-            let dy = (self.max.y() as f64) - (self.min.y() as f64);
-            let dz = (self.max.z() as f64) - (self.min.z() as f64);
+            let dx = ((self.max.x() as f64) - (self.min.x() as f64)).max(0.0);
+            let dy = ((self.max.y() as f64) - (self.min.y() as f64)).max(0.0);
+            let dz = ((self.max.z() as f64) - (self.min.z() as f64)).max(0.0);
             dx * dy * dz
         }
 

@@ -51,6 +51,14 @@
 //! - **Hex Encoding**: Bidirectional hex conversion
 //! - **Performance**: SIMD-optimized operations where possible
 
+// `max().min()` turns NaN into the lower bound; `clamp` would keep NaN.
+#![allow(clippy::manual_clamp)]
+// The JavaScript names are part of the wasm interface.
+#![cfg_attr(
+    feature = "wasm",
+    allow(clippy::should_implement_trait, non_snake_case)
+)]
+
 pub mod array;
 pub mod calculus;
 pub mod dodecet;

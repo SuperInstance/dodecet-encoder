@@ -1,9 +1,9 @@
 [package]
 name = "dodecet-encoder"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2021"
 authors = ["SuperInstance Team <team@superinstance.ai>"]
-license = "MIT OR Apache-2.0"
+license = "MIT"
 description = "A 12-bit dodecet encoding system optimized for geometric and calculus operations"
 repository = "https://github.com/SuperInstance/dodecet-encoder"
 homepage = "https://superinstance.ai"
@@ -19,10 +19,11 @@ exclude = [
     "/tutorials",
     "/docs",
     "*.md",
+    "memory/",
     "!README.md",
     "!CHANGELOG.md"
 ]
-rust-version = "1.70"
+rust-version = "1.87"
 
 [lib]
 name = "dodecet_encoder"
@@ -84,3 +85,14 @@ inherits = "release"
 opt-level = "s"
 overflow-checks = false
 [workspace]
+
+# Noise in old tests and examples.
+[lints.clippy]
+approx_constant = "allow"
+absurd_extreme_comparisons = "allow"
+assertions_on_constants = "allow"
+needless_range_loop = "allow"
+unnecessary_cast = "allow"
+wrong_self_convention = "allow"
+new_without_default = "allow"
+clone_on_copy = "allow"

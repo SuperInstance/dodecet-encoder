@@ -3,7 +3,7 @@
 //! This module provides wasm-bindgen exports for browser and Node.js environments.
 //! It enables JavaScript/TypeScript code to use the dodecet encoding system directly.
 
-use crate::{Dodecet, DodecetArray, DodecetError, Result};
+use crate::{Dodecet, DodecetError};
 use wasm_bindgen::prelude::*;
 
 // Import JavaScript types
@@ -37,7 +37,7 @@ impl WasmDodecet {
     /// # Throws
     /// Throws an error if value > 4095
     #[wasm_bindgen(constructor)]
-    pub fn new(value: u16) -> Result<WasmDodecet, JsValue> {
+    pub fn new(value: u16) -> std::result::Result<WasmDodecet, JsValue> {
         Dodecet::new(value)
             .map(|inner| WasmDodecet { inner })
             .map_err(to_js_error)
@@ -60,7 +60,7 @@ impl WasmDodecet {
     ///
     /// # Arguments
     /// * `index` - Nibble index (0 = LSB, 2 = MSB)
-    pub fn nibble(&self, index: u8) -> Result<u8, JsValue> {
+    pub fn nibble(&self, index: u8) -> std::result::Result<u8, JsValue> {
         self.inner.nibble(index).map_err(to_js_error)
     }
 
@@ -70,7 +70,7 @@ impl WasmDodecet {
     /// * `index` - Nibble index (0 = LSB, 2 = MSB)
     /// * `nibble` - New nibble value (0-15)
     #[wasm_bindgen(js_name = setNibble)]
-    pub fn set_nibble(&mut self, index: u8, nibble: u8) -> Result<(), JsValue> {
+    pub fn set_nibble(&mut self, index: u8, nibble: u8) -> std::result::Result<(), JsValue> {
         self.inner.set_nibble(index, nibble).map_err(to_js_error)
     }
 
@@ -100,7 +100,7 @@ impl WasmDodecet {
 
     /// Parse from hex string
     #[wasm_bindgen(js_name = fromHex)]
-    pub fn from_hex(s: &str) -> Result<WasmDodecet, JsValue> {
+    pub fn from_hex(s: &str) -> std::result::Result<WasmDodecet, JsValue> {
         Dodecet::from_hex_str(s)
             .map(|inner| WasmDodecet { inner })
             .map_err(to_js_error)
@@ -259,7 +259,7 @@ impl WasmPoint3D {
 
     /// Parse from hex string
     #[wasm_bindgen(js_name = fromHex)]
-    pub fn from_hex(s: &str) -> Result<WasmPoint3D, JsValue> {
+    pub fn from_hex(s: &str) -> std::result::Result<WasmPoint3D, JsValue> {
         crate::geometric::Point3D::from_hex_str(s)
             .map(|inner| WasmPoint3D { inner })
             .map_err(to_js_error)
@@ -426,30 +426,33 @@ impl DodecetUtils {
         result.into()
     }
 
-    /// Batch decode an array of dodecets
+    /// Batch decode an array of dodecet values (numbers 0-4095); anything
+    /// else decodes to NaN.
     #[wasm_bindgen(js_name = decodeDodecetArray)]
-    pub fn decode_dodecet_array(dodecets: &js_sys::Array) -> JsValue {
+    pub fn decode_dodecet_array(values: &js_sys::Array) -> JsValue {
         let result = js_sys::Array::new();
-        for value in dodecets.iter() {
-            if let Some(dodecet) = value.dyn_ref::<WasmDodecet>() {
-                result.push(&Self::decode_float(dodecet).into());
-            }
+        for value in values.iter() {
+            let decoded = value
+                .as_f64()
+                .filter(|v| v.fract() == 0.0 && (0.0..=4095.0).contains(v))
+                .map_or(f64::NAN, |v| {
+                    Self::decode_float(&WasmDodecet {
+                        inner: Dodecet::from_hex(v as u16),
+                    })
+                });
+            result.push(&decoded.into());
         }
         result.into()
     }
 }
 
 // Export constants
-#[wasm_bindgen]
 pub const MAX_DODECET: u16 = 4095;
 
-#[wasm_bindgen]
 pub const DODECET_BITS: u8 = 12;
 
-#[wasm_bindgen]
 pub const NIBBLES: u8 = 3;
 
-#[wasm_bindgen]
 pub const CAPACITY: u16 = 4096;
 
 #[cfg(test)]

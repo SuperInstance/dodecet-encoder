@@ -66,7 +66,7 @@ fn main() {
 
         // Show ASCII representation
         for &byte in chunk.iter() {
-            if byte >= 0x20 && byte <= 0x7E {
+            if (0x20..=0x7E).contains(&byte) {
                 print!("{}", byte as char);
             } else {
                 print!(".");

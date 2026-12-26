@@ -41,7 +41,7 @@ impl GridNode {
             let ny = self.y as i32 + dy;
             let nz = self.z as i32 + dz;
 
-            if nx >= 0 && nx < 4096 && ny >= 0 && ny < 4096 && nz >= 0 && nz < 4096 {
+            if (0..4096).contains(&nx) && (0..4096).contains(&ny) && (0..4096).contains(&nz) {
                 neighbors.push(GridNode::new(nx as u16, ny as u16, nz as u16));
             }
         }
@@ -320,7 +320,7 @@ fn main() {
 
     // 5. Multiple waypoints
     println!("\n5. Multi-Waypoint Path:");
-    let waypoints = vec![
+    let waypoints = [
         GridNode::new(50, 50, 50),
         GridNode::new(200, 50, 50),
         GridNode::new(200, 200, 50),

@@ -131,7 +131,7 @@ fn bench_hex_encoding(c: &mut Criterion) {
 
     let mut group = c.benchmark_group("hex_encoding");
 
-    let dodecets: Vec<Dodecet> = (0..100).map(|i| Dodecet::from_hex(i)).collect();
+    let dodecets: Vec<Dodecet> = (0..100).map(Dodecet::from_hex).collect();
 
     group.bench_function("encode_100", |b| {
         b.iter(|| hex::encode(black_box(&dodecets)));
@@ -190,13 +190,13 @@ fn bench_calculus_operations(c: &mut Criterion) {
     let f = |x: f64| x.sin();
 
     group.bench_function("derivative", |b| {
-        b.iter(|| calculus::derivative(&f, black_box(1.0), black_box(0.01)));
+        b.iter(|| calculus::derivative(f, black_box(1.0), black_box(0.01)));
     });
 
     group.bench_function("integral", |b| {
         b.iter(|| {
             calculus::integral(
-                &f,
+                f,
                 black_box(0.0),
                 black_box(std::f64::consts::PI),
                 black_box(1000),
@@ -205,7 +205,7 @@ fn bench_calculus_operations(c: &mut Criterion) {
     });
 
     group.bench_function("encode_function", |b| {
-        b.iter(|| calculus::encode_function(&f, 0.0, 2.0 * std::f64::consts::PI, 360));
+        b.iter(|| calculus::encode_function(f, 0.0, 2.0 * std::f64::consts::PI, 360));
     });
 
     group.finish();

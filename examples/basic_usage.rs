@@ -84,8 +84,8 @@ fn main() {
     println!("10. Calculus Example:");
     use dodecet_encoder::calculus;
     let f = |x: f64| x * x;
-    let deriv = calculus::derivative(&f, 2.0, 0.01);
-    let integral = calculus::integral(&f, 0.0, 2.0, 1000);
+    let deriv = calculus::derivative(f, 2.0, 0.01);
+    let integral = calculus::integral(f, 0.0, 2.0, 1000);
     println!("    f(x) = x²");
     println!("    f'(2) = {:.3} (expected: 4.0)", deriv);
     println!(

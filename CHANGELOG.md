@@ -5,6 +5,24 @@ All notable changes to the dodecet-encoder project will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0]
+
+### Fixed
+- `Transform3D` identity, translation, rotation, scale and compose returned wrong points.
+  `compose` now applies `other` first. Its `Debug` output changed.
+- `calculus::laplacian` ignored the function.
+- `Triangle::area` wrapped to 12 bits.
+- Non-ASCII text panicked the hex parsers; signs and letters past F were accepted.
+- `encode_function` and `decode_function` disagreed on sample positions.
+- The temporal anomaly threshold grew with history.
+- Chamber parity was wrong for chambers 2, 3 and 5; `cdf_below` exceeded 1.
+- NaN or very large points could panic; they are now never "safe".
+- The `wasm` and `c-bridge` features now compile.
+- Input that cannot be stored or computed gives NaN or an empty result, not 0 or a clamped value.
+
+### Changed
+- Licence is MIT.
+
 ## [Unreleased]
 
 ### Planned

@@ -177,7 +177,7 @@ fn example_spatial_hash() {
             point.y() / cell_size,
             point.z() / cell_size,
         );
-        grid.entry(cell).or_insert_with(Vec::new).push(point);
+        grid.entry(cell).or_default().push(point);
     }
 
     println!("Points: {}", points.len());

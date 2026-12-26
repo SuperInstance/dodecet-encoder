@@ -335,7 +335,7 @@ fn hot_path_optimization() {
 
             // Simple computation - keeps everything in registers
             // Note: Point3D is immutable, so we demonstrate read operations
-            let _diff = if x > y { x - y } else { y - x };
+            let _diff = x.abs_diff(y);
         }
     }
 

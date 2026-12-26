@@ -1,6 +1,6 @@
 //! Benchmark comparing Rust vs C bridge Eisenstein snap performance.
 
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
+use criterion::{black_box, criterion_group, criterion_main, Criterion, Throughput};
 use dodecet_encoder::eisenstein::EisensteinConstraint;
 
 #[cfg(feature = "c-bridge")]

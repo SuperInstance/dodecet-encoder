@@ -205,7 +205,7 @@ sequenceDiagram
 ```toml
 # Cargo.toml
 [dependencies]
-dodecet-encoder = "0.1"
+dodecet-encoder = "1.2"
 ```
 
 ### Basic Usage
@@ -350,7 +350,7 @@ let integral = calculus::integral(&f, 0.0, 2.0, 1000);
 
 // Function encoding for fast lookup
 let table = calculus::encode_function(
-    &|x| x.sin(),
+    &|x: f64| x.sin(),
     0.0,
     std::f64::consts::TAU,
     360
@@ -593,6 +593,8 @@ graph TB
 ## Comparison with Standard Types
 
 ```rust
+use dodecet_encoder::Point3D;
+
 // Standard approach
 let point_f64: (f64, f64, f64) = (1.234, 5.678, 9.012);
 // Size: 24 bytes
@@ -687,7 +689,7 @@ The library uses Cargo feature flags for optional functionality:
 
 ```toml
 [dependencies]
-dodecet-encoder = { version = "1.1", features = ["serde", "geometry", "wasm"] }
+dodecet-encoder = { version = "1.2", features = ["serde", "geometry", "wasm"] }
 ```
 
 | Feature | Description | Dependencies Added |
@@ -723,7 +725,8 @@ graph LR
 
 #### constrainttheory — Geometric Constraint Graphs
 
-```rust
+```rust,ignore
+// Sketch: `graph` and `agent` are your own types.
 use dodecet_encoder::{Dodecet, DodecetArray};
 use dodecet_encoder::geometric::{Point3D, Vector3D};
 
@@ -742,7 +745,8 @@ for (i, j) in graph.edges() {
 
 #### claw — Cellular Agent Positioning
 
-```rust
+```rust,ignore
+// Sketch: `graph` and `agent` are your own types.
 use dodecet_encoder::Dodecet;
 
 // Each cell in a 64x64 grid fits in one dodecet (0-4095)
@@ -757,6 +761,7 @@ agent_x = agent_x.wrapping_add(Dodecet::new(1)?); // Move right
 #### spreadsheet-moment — Cell Reference Encoding
 
 ```rust
+# fn main() -> dodecet_encoder::Result<()> {
 use dodecet_encoder::{Dodecet, DodecetString};
 
 // Row (0-4095) and Column (0-4095) each fit in one dodecet
@@ -766,6 +771,8 @@ let col = Dodecet::new(1337)?; // Column 1337
 // Serialize as compact hex
 let reference = format!("{}{}", row.to_hex_string(), col.to_hex_string());
 // "02A539" — 3 bytes instead of 8 bytes for two u16
+# Ok(())
+# }
 ```
 
 ### WASM Integration
@@ -802,11 +809,13 @@ wasm-pack build --target web --out-dir pkg
 The `simd` module provides batch operations using platform SIMD intrinsics:
 
 ```rust
-use dodecet_encoder::simd;
+use dodecet_encoder::simd::SimdOps;
+use dodecet_encoder::Dodecet;
 
-// Process 16 dodecets in parallel using SIMD
-let inputs: [u16; 16] = [/* ... */];
-let results = simd::add_batch(&inputs, &offsets);
+let inputs = [Dodecet::from_hex(0xFFF); 16];
+let mut out = [0.0f32; 16];
+SimdOps::normalize_auto(&inputs, &mut out).unwrap();
+assert_eq!(out, [1.0; 16]);
 ```
 
 ### Advanced: Constraint Theory Integration

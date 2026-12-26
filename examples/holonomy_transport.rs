@@ -86,6 +86,12 @@ pub struct ManifoldPath {
     pub points: Vec<ManifoldPoint>,
 }
 
+impl Default for ManifoldPath {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ManifoldPath {
     pub fn new() -> Self {
         ManifoldPath { points: vec![] }
@@ -243,6 +249,12 @@ impl ParallelTransporter {
 /// Dodecet-based manifold for discrete geometry
 pub struct DodecetManifold {
     points: Vec<ManifoldPoint>,
+}
+
+impl Default for DodecetManifold {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl DodecetManifold {

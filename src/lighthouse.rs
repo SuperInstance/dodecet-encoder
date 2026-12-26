@@ -242,6 +242,9 @@ impl Lighthouse {
     /// 2. No external actions without approval
     /// 3. No overclaims
     /// 4. Constraint satisfaction verified
+    ///
+    /// These are keyword checks for a few obvious markers. Passing does not show
+    /// that an output is safe.
     pub fn gate(&mut self, room_id: &str, output: &str) -> GateResult {
         let agent = match self.agents.get_mut(room_id) {
             Some(a) => a,
@@ -464,7 +467,7 @@ mod tests {
 
     #[test]
     fn test_resource_summary() {
-        let mut lh = Lighthouse::new();
+        let lh = Lighthouse::new();
         let summary = lh.resource_summary();
         assert!(summary.contains("Claude"));
         assert!(summary.contains("Seed"));

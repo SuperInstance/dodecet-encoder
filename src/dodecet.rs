@@ -256,6 +256,7 @@ impl Dodecet {
 
     /// Bitwise NOT
     #[inline]
+    #[allow(clippy::should_implement_trait)] // `Not` is implemented too
     pub fn not(self) -> Dodecet {
         Dodecet {
             value: (!self.value) & MAX_DODECET,
@@ -311,7 +312,12 @@ impl Dodecet {
     /// assert_eq!(d.value(), 0xABC);
     /// ```
     pub fn from_hex_str(s: &str) -> Result<Self> {
-        let value = u16::from_str_radix(s.trim(), 16).map_err(|_| DodecetError::InvalidHex)?;
+        let s = s.trim();
+        // `from_str_radix` also accepts a sign.
+        if !s.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(DodecetError::InvalidHex);
+        }
+        let value = u16::from_str_radix(s, 16).map_err(|_| DodecetError::InvalidHex)?;
 
         if value > MAX_DODECET {
             return Err(DodecetError::Overflow);
