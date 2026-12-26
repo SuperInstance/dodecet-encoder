@@ -5,6 +5,8 @@
 use crate::{Dodecet, DodecetString};
 use std::f64::consts::PI;
 
+const MAX_STEPS: usize = 1 << 24;
+
 /// Numerical derivative using finite differences
 ///
 /// # Arguments
@@ -49,6 +51,9 @@ pub fn integral<F>(f: F, a: f64, b: f64, n: usize) -> f64
 where
     F: Fn(f64) -> f64,
 {
+    if n == 0 {
+        return f64::NAN;
+    }
     let h = (b - a) / n as f64;
     let mut sum = 0.5 * (f(a) + f(b));
 
@@ -77,6 +82,7 @@ where
 /// let table = calculus::encode_function(f, 0.0, 2.0 * std::f64::consts::PI, 360);
 /// assert_eq!(table.len(), 360);
 /// ```
+/// An empty string if `f` returns NaN.
 pub fn encode_function<F>(f: F, domain_min: f64, domain_max: f64, samples: usize) -> DodecetString
 where
     F: Fn(f64) -> f64,
@@ -85,12 +91,17 @@ where
     let mut dodecets = Vec::with_capacity(samples);
 
     for i in 0..samples {
-        let x = domain_min + (i as f64 / samples as f64) * (domain_max - domain_min);
+        // The first and last samples are the two ends of the domain.
+        let step = i as f64 / samples.saturating_sub(1).max(1) as f64;
+        let x = domain_min + step * (domain_max - domain_min);
         let y = f(x);
+        if y.is_nan() {
+            return DodecetString::new();
+        }
 
         // Map output to 12-bit range
         let normalized = ((y + 1.0) / 2.0).clamp(0.0, 1.0); // Assume output in [-1, 1]
-        let dodecet_val = (normalized * 4095.0) as u16;
+        let dodecet_val = (normalized * 4095.0).round() as u16;
         dodecets.push(Dodecet::from_hex(dodecet_val));
     }
 
@@ -117,7 +128,7 @@ where
 /// ```
 pub fn decode_function(table: &DodecetString, domain_min: f64, domain_max: f64, x: f64) -> f64 {
     if table.is_empty() {
-        return 0.0;
+        return f64::NAN;
     }
 
     let n = table.len();
@@ -191,7 +202,7 @@ where
 /// let lap = calculus::laplacian(&f, &point, 0.01);
 /// assert!((lap - 4.0).abs() < 1.0); // Approximate ∇²f = 2 + 2 = 4
 /// ```
-pub fn laplacian<F>(_f: &F, point: &[f64], h: f64) -> f64
+pub fn laplacian<F>(f: &F, point: &[f64], h: f64) -> f64
 where
     F: Fn(&[f64]) -> f64,
 {
@@ -205,7 +216,7 @@ where
         point_minus[i] -= h;
 
         // Simplified second derivative approximation
-        let second_deriv = (point_plus[i] - 2.0 * point[i] + point_minus[i]) / (h * h);
+        let second_deriv = (f(&point_plus) - 2.0 * f(point) + f(&point_minus)) / (h * h);
         sum += second_deriv;
     }
 
@@ -271,8 +282,16 @@ where
 /// let coeffs = vec![0.0, 1.0, 0.0, -1.0/6.0, 0.0, 1.0/120.0];
 /// let encoded = calculus::encode_taylor_series(&coeffs, 0.0);
 /// ```
+/// The center must be in [-1, 1] and at most 4095 coefficients in [-10, 10];
+/// otherwise the result is empty.
 pub fn encode_taylor_series(coefficients: &[f64], center: f64) -> DodecetString {
     // Encode center point
+    let fits = (-1.0..=1.0).contains(&center)
+        && coefficients.len() <= 4095
+        && coefficients.iter().all(|c| (-10.0..=10.0).contains(c));
+    if !fits {
+        return DodecetString::new();
+    }
     let center_normalized = ((center + 1.0) / 2.0).clamp(0.0, 1.0);
     let center_dodecet = (center_normalized * 4095.0) as u16;
 
@@ -297,7 +316,7 @@ pub fn encode_taylor_series(coefficients: &[f64], center: f64) -> DodecetString 
 /// * `x` - Evaluation point
 pub fn evaluate_taylor_series(encoded: &DodecetString, x: f64) -> f64 {
     if encoded.is_empty() {
-        return 0.0;
+        return f64::NAN;
     }
 
     // Decode center
@@ -340,6 +359,9 @@ pub fn ode_euler<F>(f: F, initial: (f64, f64), x_end: f64, steps: usize) -> Vec<
 where
     F: Fn(f64, f64) -> f64,
 {
+    if steps > MAX_STEPS {
+        return Vec::new();
+    }
     let mut points = Vec::with_capacity(steps + 1);
     let (mut x, mut y) = initial;
     let h = (x_end - x) / steps as f64;
@@ -376,6 +398,9 @@ pub fn fourier_coefficients<F>(f: &F, period: f64, n_harmonics: usize) -> Vec<(f
 where
     F: Fn(f64) -> f64,
 {
+    if n_harmonics > 4096 {
+        return Vec::new();
+    }
     let mut coeffs = Vec::with_capacity(n_harmonics);
 
     for n in 0..n_harmonics {
@@ -408,21 +433,21 @@ mod tests {
     #[test]
     fn test_derivative() {
         let f = |x: f64| x * x;
-        let deriv = derivative(&f, 2.0, 0.01);
+        let deriv = derivative(f, 2.0, 0.01);
         assert!((deriv - 4.0).abs() < 0.1);
     }
 
     #[test]
     fn test_integral() {
         let f = |x: f64| x * x;
-        let integral = integral(&f, 0.0, 2.0, 1000);
+        let integral = integral(f, 0.0, 2.0, 1000);
         assert!((integral - 8.0 / 3.0).abs() < 0.01);
     }
 
     #[test]
     fn test_encode_decode_function() {
         let f = |x: f64| x.sin();
-        let table = encode_function(&f, 0.0, 2.0 * PI, 360);
+        let table = encode_function(f, 0.0, 2.0 * PI, 360);
 
         let y = decode_function(&table, 0.0, 2.0 * PI, PI / 2.0);
         assert!((y - 1.0).abs() < 0.1);
@@ -469,7 +494,7 @@ mod tests {
     #[test]
     fn test_ode_euler() {
         let f = |_x: f64, y: f64| y;
-        let solution = ode_euler(&f, (0.0, 1.0), 1.0, 100);
+        let solution = ode_euler(f, (0.0, 1.0), 1.0, 100);
         assert!((solution.last().unwrap().1 - 2.718).abs() < 0.1);
     }
 

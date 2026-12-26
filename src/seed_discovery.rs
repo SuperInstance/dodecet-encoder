@@ -36,7 +36,7 @@
 //! enough variation that the PATTERN of good responses becomes visible.
 //! The tile captures that pattern, not any individual response.
 
-use crate::eisenstein::{EisensteinConstraint, COVERING_RADIUS};
+use crate::eisenstein::COVERING_RADIUS;
 use crate::temporal::{AgentAction, ChiralityState, TemporalAgent};
 use std::collections::HashMap;
 
@@ -115,8 +115,6 @@ pub struct IterationScore {
 
 /// A seed discovery run — rapid iteration to find optimal parameters
 pub struct SeedDiscovery {
-    /// The constraint checker
-    constraint: EisensteinConstraint,
     /// The role being discovered
     role: String,
     /// Iteration results
@@ -132,7 +130,6 @@ pub struct SeedDiscovery {
 impl SeedDiscovery {
     pub fn new(role: &str) -> Self {
         SeedDiscovery {
-            constraint: EisensteinConstraint::new(),
             role: role.to_string(),
             iterations: Vec::with_capacity(MAX_ITERATIONS),
             best_score: f64::NEG_INFINITY,
@@ -271,6 +268,8 @@ impl SeedDiscovery {
     /// This is the key operation: extract the inner logic from the iteration history
     /// and compress it into a self-contained tile that can condition future models.
     pub fn crystallize(&self) -> DiscoveryTile {
+        // With no iterations the scores are not known (NaN).
+        let known = !self.iterations.is_empty();
         let top_scores: Vec<&IterationScore> = {
             let mut sorted: Vec<&IterationScore> = self.iterations.iter().collect();
             sorted.sort_by(|a, b| {
@@ -298,7 +297,11 @@ impl SeedDiscovery {
         let mean_score = scores.iter().sum::<f64>() / scores.len() as f64;
         let variance =
             scores.iter().map(|s| (s - mean_score).powi(2)).sum::<f64>() / scores.len() as f64;
-        let discovery_entropy = (variance.sqrt() / mean_score).min(1.0);
+        let discovery_entropy = if known {
+            (variance.sqrt() / mean_score).min(1.0)
+        } else {
+            f64::NAN
+        };
 
         // Build the pattern string (the inner logic)
         let pattern = self.build_pattern(&top_scores);
@@ -315,7 +318,7 @@ impl SeedDiscovery {
             pattern,
             optimal_params: self.best_params,
             iterations: self.iterations.len(),
-            crystallization_score: self.best_score,
+            crystallization_score: if known { self.best_score } else { f64::NAN },
             discovery_entropy,
             dominant_actions,
             phase_distribution: phase_dist,

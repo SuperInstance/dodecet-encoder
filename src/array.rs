@@ -136,7 +136,8 @@ impl<const N: usize> DodecetArray<N> {
         let mut data = [Dodecet::from_hex(0); N];
 
         for (i, chunk) in s.as_bytes().chunks(3).enumerate() {
-            let chunk_str = std::str::from_utf8(chunk).unwrap();
+            let chunk_str =
+                std::str::from_utf8(chunk).map_err(|_| crate::DodecetError::InvalidHex)?;
             data[i] = Dodecet::from_hex_str(chunk_str)?;
         }
 
@@ -220,7 +221,7 @@ impl<const N: usize> DodecetArray<N> {
     /// ```
     pub fn average(&self) -> Dodecet {
         let sum: u32 = self.data.iter().map(|d| d.value() as u32).sum();
-        Dodecet::from_hex((sum / N as u32) as u16)
+        Dodecet::from_hex(sum.checked_div(N as u32).unwrap_or(0) as u16)
     }
 }
 

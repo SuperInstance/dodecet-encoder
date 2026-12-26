@@ -31,7 +31,7 @@ fn probability_distribution(dodecets: &[Dodecet]) -> HashMap<u16, f64> {
 #[allow(dead_code)]
 fn joint_entropy(distributions: &[HashMap<u16, f64>]) -> f64 {
     // Approximate joint entropy by assuming independence
-    distributions.iter().map(|dist| shannon_entropy(dist)).sum()
+    distributions.iter().map(shannon_entropy).sum()
 }
 
 /// Calculate mutual information between two variables
@@ -190,10 +190,9 @@ fn main() {
     println!("\n3. Skewed Distribution:");
     let skewed: Vec<Dodecet> = (0..1000)
         .flat_map(|_i| {
-            std::iter::repeat(Dodecet::new(0).unwrap())
-                .take(800)
-                .chain(std::iter::repeat(Dodecet::new(1).unwrap()).take(150))
-                .chain(std::iter::repeat(Dodecet::new(2).unwrap()).take(50))
+            std::iter::repeat_n(Dodecet::new(0).unwrap(), 800)
+                .chain(std::iter::repeat_n(Dodecet::new(1).unwrap(), 150))
+                .chain(std::iter::repeat_n(Dodecet::new(2).unwrap(), 50))
         })
         .take(1000)
         .collect();

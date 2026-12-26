@@ -1,6 +1,6 @@
 //! Benchmark comparing Rust vs C bridge Eisenstein snap performance.
 
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
+use criterion::{black_box, criterion_group, criterion_main, Criterion, Throughput};
 use dodecet_encoder::eisenstein::EisensteinConstraint;
 
 #[cfg(feature = "c-bridge")]
@@ -11,9 +11,13 @@ fn generate_points(n: usize) -> Vec<(f64, f64)> {
     let mut seed: u64 = 42;
     let mut points = Vec::with_capacity(n);
     for _ in 0..n {
-        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         let x = ((seed >> 33) as f64 / (1u64 << 31) as f64) * 20.0 - 10.0;
-        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         let y = ((seed >> 33) as f64 / (1u64 << 31) as f64) * 20.0 - 10.0;
         points.push((x, y));
     }

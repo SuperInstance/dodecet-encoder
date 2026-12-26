@@ -3,7 +3,7 @@
 
 use std::env;
 use std::fs;
-use std::io::{BufRead, Write, BufWriter};
+use std::io::{BufRead, BufWriter, Write};
 
 fn main() {
     let args: Vec<String> = env::args().collect();
@@ -24,7 +24,12 @@ fn main() {
     let omega_im: f64 = sqrt3 / 2.0;
 
     let weyl_perms: [(usize, usize, usize); 6] = [
-        (0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0),
+        (0, 1, 2),
+        (0, 2, 1),
+        (1, 0, 2),
+        (1, 2, 0),
+        (2, 0, 1),
+        (2, 1, 0),
     ];
 
     writeln!(writer, "x,y,snap_a,snap_b,error,chamber").unwrap();
@@ -36,7 +41,9 @@ fn main() {
             continue;
         }
         let parts: Vec<&str> = line.split(',').collect();
-        if parts.len() < 2 { continue; }
+        if parts.len() < 2 {
+            continue;
+        }
         let x: f64 = parts[0].parse().unwrap();
         let y: f64 = parts[1].parse().unwrap();
 
@@ -69,12 +76,20 @@ fn main() {
         let b3 = -(b1 + b2);
         let vals = [b1, b2, b3];
         let mut sorted = [0usize, 1, 2];
-        sorted.sort_by(|&a, &b| vals[b].partial_cmp(&vals[a]).unwrap_or(std::cmp::Ordering::Equal));
+        sorted.sort_by(|&a, &b| {
+            vals[b]
+                .partial_cmp(&vals[a])
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         let perm = (sorted[0], sorted[1], sorted[2]);
         let chamber = weyl_perms.iter().position(|&p| p == perm).unwrap_or(0);
 
-        writeln!(writer, "{:.15},{:.15},{},{},{:.10},{}",
-                 x, y, best_a, best_b, best_err, chamber).unwrap();
+        writeln!(
+            writer,
+            "{:.15},{:.15},{},{},{:.10},{}",
+            x, y, best_a, best_b, best_err, chamber
+        )
+        .unwrap();
     }
     eprintln!("Rust cross-check: wrote results to {}", output_path);
 }

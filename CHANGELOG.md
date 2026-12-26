@@ -5,15 +5,39 @@ All notable changes to the dodecet-encoder project will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.3.0]
 
-### Planned
-- Additional SIMD optimizations
-- WebAssembly bindings
-- Python bindings
-- CUDA integration for GPU acceleration
-- Additional geometric primitives (quaternions, matrices)
-- Machine learning utilities
+### Added
+- `turn`, `phases`, `comb`, `pack` and `sine`: the crate now has a purpose. 12-bit angles, three-phase
+  currents and voltages, a three-phase state in one word, and packing, in whole numbers.
+- `default-features = false` gives only these and `Dodecet`, without `std`.
+- The example `motor`.
+
+### Changed
+- The older modules need the default feature `std`.
+- The unused dependencies `hex` and `paste` are gone.
+- New README. About fifty old reports and guides left the repository; the history has them (`b78abf3`).
+
+### Removed
+- `src/string_optimized.rs`, which was never compiled.
+
+## [1.2.0]
+
+### Fixed
+- `Transform3D` identity, translation, rotation, scale and compose returned wrong points.
+  `compose` now applies `other` first. Its `Debug` output changed.
+- `calculus::laplacian` ignored the function.
+- `Triangle::area` wrapped to 12 bits.
+- Non-ASCII text panicked the hex parsers; signs and letters past F were accepted.
+- `encode_function` and `decode_function` disagreed on sample positions.
+- The temporal anomaly threshold grew with history.
+- Chamber parity was wrong for chambers 2, 3 and 5; `cdf_below` exceeded 1.
+- NaN or very large points could panic; they are now never "safe".
+- The `wasm` and `c-bridge` features now compile.
+- Input that cannot be stored or computed gives NaN or an empty result, not 0 or a clamped value.
+
+### Changed
+- Licence is MIT.
 
 ## [1.0.0] - 2026-03-18
 

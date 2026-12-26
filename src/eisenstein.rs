@@ -57,16 +57,16 @@ pub const SAFE_THRESHOLD: f64 = COVERING_RADIUS / 2.0;
 const WEYL_PERMS: [(usize, usize, usize); 6] = [
     (0, 1, 2), // chamber 0: even
     (0, 2, 1), // chamber 1: odd
-    (1, 0, 2), // chamber 2: even
-    (1, 2, 0), // chamber 3: odd
+    (1, 0, 2), // chamber 2: odd
+    (1, 2, 0), // chamber 3: even
     (2, 0, 1), // chamber 4: even
-    (2, 1, 0), // chamber 5: even
+    (2, 1, 0), // chamber 5: odd
 ];
 
 /// Even chambers have positive parity (reached by rotations)
-const EVEN_CHAMBERS: [usize; 3] = [0, 2, 5];
-/// Odd chambers have negative parity (reached by reflections)
-const ODD_CHAMBERS: [usize; 3] = [1, 3, 4];
+const EVEN_CHAMBERS: [usize; 3] = [0, 3, 4];
+/// Points further out than this are reported as infinitely far off the lattice.
+const MAX_COORDINATE: f64 = 1e9;
 
 /// Result of Eisenstein constraint snap
 #[derive(Debug, Clone, Copy)]
@@ -137,7 +137,28 @@ impl SnapResult {
     /// CDF prediction: P(d < r) = πr²/A
     /// Given this error level, what fraction of points have LESS error?
     pub fn cdf_below(&self) -> f64 {
-        std::f64::consts::PI * self.error * self.error / CELL_AREA
+        let r = self.error.clamp(0.0, COVERING_RADIUS);
+        let mut area = std::f64::consts::PI * r * r;
+        // Past the inradius, remove the six caps outside the hexagonal cell.
+        if r > 0.5 {
+            area -= 6.0 * (r * r * (0.5 / r).acos() - 0.5 * (r * r - 0.25).sqrt());
+        }
+        area / CELL_AREA
+    }
+
+    fn out_of_range() -> Self {
+        SnapResult {
+            dodecet: 0xF08,
+            snap_a: 0,
+            snap_b: 0,
+            error: f64::INFINITY,
+            error_normalized: 1.0,
+            error_level: 15,
+            angle_level: 0,
+            chamber: 0,
+            parity: 1,
+            is_safe: false,
+        }
     }
 }
 
@@ -168,6 +189,9 @@ impl EisensteinConstraint {
     ///
     /// This is the core constraint check: map ℝ² → A₂ → dodecet.
     pub fn snap(&self, x: f64, y: f64) -> SnapResult {
+        if !(x.abs() <= MAX_COORDINATE && y.abs() <= MAX_COORDINATE) {
+            return SnapResult::out_of_range();
+        }
         // Convert to Eisenstein coordinates
         let a_f = x - y * OMEGA_RE / OMEGA_IM;
         let b_f = y / OMEGA_IM;
@@ -242,7 +266,7 @@ impl EisensteinConstraint {
     }
 
     /// Classify a point into one of 6 Weyl chambers by sorting barycentric coords.
-    fn classify_chamber(x: f64, y: f64) -> usize {
+    pub(crate) fn classify_chamber(x: f64, y: f64) -> usize {
         let b1 = x - y * OMEGA_RE / OMEGA_IM;
         let b2 = y / OMEGA_IM;
         let b3 = -(b1 + b2);
@@ -279,9 +303,9 @@ impl EisensteinConstraint {
         let err_level = (max_err / COVERING_RADIUS * 15.0).round() as u8;
 
         // Angle: majority vote on angle level
-        let mut angle_votes = [0u16; 16];
+        let mut angle_votes = [0usize; 16];
         for r in results {
-            angle_votes[r.angle_level as usize] += 1;
+            angle_votes[usize::from(r.angle_level % 16)] += 1;
         }
         let angle_level = angle_votes
             .iter()
@@ -291,9 +315,9 @@ impl EisensteinConstraint {
             .unwrap_or(0);
 
         // Chirality: majority vote
-        let mut chamber_votes = [0u16; 6];
+        let mut chamber_votes = [0usize; 6];
         for r in results {
-            chamber_votes[r.chamber as usize] += 1;
+            chamber_votes[usize::from(r.chamber) % 6] += 1;
         }
         let chamber = chamber_votes
             .iter()

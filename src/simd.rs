@@ -15,6 +15,9 @@ pub struct SimdOps;
 
 impl SimdOps {
     /// Convert array of dodecets to normalized floats using SIMD
+    ///
+    /// # Safety
+    /// The CPU must support AVX2.
     #[cfg(target_arch = "x86_64")]
     #[target_feature(enable = "avx2")]
     #[inline]
@@ -64,6 +67,9 @@ impl SimdOps {
     }
 
     /// Convert array of dodecets to normalized floats using SIMD (ARM NEON)
+    ///
+    /// # Safety
+    /// The CPU must support NEON.
     #[cfg(target_arch = "aarch64")]
     #[target_feature(enable = "neon")]
     #[inline]
@@ -170,7 +176,7 @@ impl SimdHex {
 
     /// Decode hex string to dodecets using SIMD
     pub fn decode(hex: &str) -> Result<Vec<Dodecet>> {
-        if hex.len() % 3 != 0 {
+        if !hex.len().is_multiple_of(3) {
             return Err(crate::DodecetError::InvalidHex);
         }
 
@@ -180,16 +186,9 @@ impl SimdHex {
             let mut value: u16 = 0;
 
             for &byte in chunk {
-                let digit = if byte.is_ascii_digit() {
-                    byte - b'0'
-                } else if byte.is_ascii_uppercase() {
-                    byte - b'A' + 10
-                } else if byte.is_ascii_lowercase() {
-                    byte - b'a' + 10
-                } else {
-                    return Err(crate::DodecetError::InvalidHex);
-                };
-
+                let digit = char::from(byte)
+                    .to_digit(16)
+                    .ok_or(crate::DodecetError::InvalidHex)?;
                 value = (value << 4) | (digit as u16);
             }
 

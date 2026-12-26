@@ -123,12 +123,11 @@ pub fn is_valid(s: &str) -> bool {
 /// assert_eq!(formatted, "123 456 789");
 /// ```
 pub fn format_spaced(s: &str) -> String {
-    s.as_bytes()
+    let chars: Vec<char> = s.chars().collect();
+    chars
         .chunks(3)
-        .map(std::str::from_utf8)
-        .collect::<std::result::Result<Vec<_>, _>>()
-        .map_err(|_| DodecetError::InvalidHex)
-        .unwrap()
+        .map(|c| c.iter().collect::<String>())
+        .collect::<Vec<_>>()
         .join(" ")
 }
 

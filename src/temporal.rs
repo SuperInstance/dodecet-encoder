@@ -207,6 +207,20 @@ impl TemporalAgent {
     pub fn observe(&mut self, x: f64, y: f64) -> TemporalUpdate {
         // Layer 0: Perception — snap to lattice
         let snap = self.constraint.snap(x, y);
+        // A point that cannot be placed is reported and not learned from.
+        if !snap.error.is_finite() {
+            return TemporalUpdate {
+                snap,
+                phase: FunnelPhase::Anomaly,
+                chirality: self.chirality,
+                predicted_error: self.predicted_error,
+                prediction_error: f64::INFINITY,
+                convergence_rate: self.convergence_rate,
+                precision_energy: self.precision_energy,
+                is_anomaly: true,
+                action: AgentAction::WidenFunnel,
+            };
+        }
         let error_norm = snap.error / COVERING_RADIUS;
 
         // Layer 1: Control — compute PID components
@@ -239,8 +253,11 @@ impl TemporalAgent {
         self.history_count += 1;
 
         // Determine action
-        let is_anomaly =
-            self.prediction_error > self.anomaly_sigma * self.error_var.sqrt().max(0.01);
+        let is_anomaly = self.prediction_error
+            > self.anomaly_sigma
+                * (self.error_var / self.history_count.max(1) as f64)
+                    .sqrt()
+                    .max(0.01);
         let action = self.determine_action(error_norm, is_anomaly);
 
         // Adaptive funnel: widen on anomaly, narrow on convergence
@@ -621,14 +638,14 @@ mod tests {
         let mut found_satisfied = false;
         for _ in 0..20 {
             let update = agent.observe(0.0, 0.0);
-            if update.snap.error < 0.001 {
-                if matches!(
+            if update.snap.error < 0.001
+                && matches!(
                     update.action,
                     AgentAction::Satisfied | AgentAction::HoldSteady | AgentAction::Converging
-                ) {
-                    found_satisfied = true;
-                    break;
-                }
+                )
+            {
+                found_satisfied = true;
+                break;
             }
         }
         assert!(

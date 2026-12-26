@@ -163,7 +163,7 @@ impl DodecetString {
         let mut data = Vec::with_capacity(s.len() / 3);
 
         for chunk in s.as_bytes().chunks(3) {
-            let chunk_str = std::str::from_utf8(chunk).unwrap();
+            let chunk_str = std::str::from_utf8(chunk).map_err(|_| DodecetError::InvalidHex)?;
             data.push(Dodecet::from_hex_str(chunk_str)?);
         }
 
